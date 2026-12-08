@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learnquickly English Dictionary</title>
+<style>
+:root{--blue:#168bd2;--deep:#126ca8;--pale:#eaf6ff;--ink:#183247;--muted:#607789}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(180deg,#eaf6ff 0,#f7fbff 260px,#fff 100%);font-family:Arial,Helvetica,sans-serif;color:var(--ink);min-height:100vh;padding:28px 16px}
+.wrap{max-width:850px;margin:auto}
+header{text-align:center;padding:18px 10px 24px}
+.logo{display:inline-flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:17px;background:var(--blue);color:#fff;font-size:26px;font-weight:800;box-shadow:0 8px 22px #168bd233}
+h1{font-size:clamp(25px,5vw,36px);margin:14px 0 7px;color:#145f91}
+.sub{margin:0;color:var(--muted);font-size:15px}
+.searchbox{display:flex;gap:10px;background:#fff;padding:10px;border:1px solid #d5eafa;border-radius:18px;box-shadow:0 12px 35px #174b7010}
+input{flex:1;min-width:0;border:0;outline:0;padding:13px 14px;font-size:17px;color:var(--ink)}
+button{border:0;border-radius:12px;background:var(--blue);color:#fff;font-weight:700;padding:0 22px;font-size:15px;cursor:pointer}
+button:hover{background:var(--deep)}
+.hint{text-align:center;color:var(--muted);font-size:12px;margin:12px 0 24px}
+#status{color:var(--muted);text-align:center;margin:20px 0}
+.card{background:#fff;border:1px solid #e0edf6;border-radius:18px;padding:22px;margin-top:18px;box-shadow:0 8px 28px #174b700b}
+.wordline{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.word{font-size:30px;font-weight:800;color:#145f91;margin:0}
+.phonetic{color:var(--muted);font-size:15px}
+.audio{background:var(--pale);color:var(--deep);padding:9px 13px;border-radius:10px}
+h2{font-size:17px;color:#145f91;margin:22px 0 10px}
+.meaning{line-height:1.65;margin:8px 0}
+.example{background:#f4faff;border-left:3px solid var(--blue);padding:10px 13px;border-radius:7px;margin:8px 0;color:#34546a}
+.tags{display:flex;gap:8px;flex-wrap:wrap}
+.tag{background:var(--pale);color:#176b9e;padding:7px 11px;border-radius:99px;font-size:13px}
+footer{text-align:center;color:#8aa0af;font-size:12px;margin:30px 0 10px}
+@media(max-width:520px){.searchbox{flex-direction:column}button{padding:14px}input{padding:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo">L</div>
+  <h1>English Dictionary</h1>
+  <p class="sub">Learn meanings, pronunciation and real-life examples</p>
+</header>
+<form class="searchbox" id="searchForm">
+  <input id="wordInput" type="search" placeholder="Type an English word…" autocomplete="off" required>
+  <button type="submit">Search</button>
+</form>
+<p class="hint">English–English dictionary · Definitions · Examples · Audio</p>
+<div id="status">Search for an English word to get started.</div>
+<div id="results"></div>
+<footer>Learnquickly English Language Academy</footer>
+</div>
+<script>
+const form=document.getElementById('searchForm');
+const input=document.getElementById('wordInput');
+const statusBox=document.getElementById('status');
+const results=document.getElementById('results');
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+form.addEventListener('submit',async e=>{
+ e.preventDefault();
+ const word=input.value.trim();
+ if(!word)return;
+ statusBox.textContent='Searching…'; results.innerHTML='';
+ try{
+  const response=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(word));
+  if(!response.ok) throw new Error(response.status===404?'Word not found. Check the spelling and try again.':'Dictionary service is temporarily unavailable.');
+  const data=await response.json();
+  const entry=data[0];
+  const phonetics=(entry.phonetics||[]).filter(p=>p.text||p.audio);
+  let audioButtons=phonetics.filter(p=>p.audio).map((p,i)=>`<button class="audio" type="button" data-audio="${esc(p.audio)}">▶ Play pronunciation ${i+1}</button>`).join('');
+  let phoneticText=phonetics.find(p=>p.text)?.text||'';
+  let html=`<section class="card"><div class="wordline"><h2 class="word">${esc(entry.word||word)}</h2><span class="phonetic">${esc(phoneticText)}</span>${audioButtons}</div>`;
+  (entry.meanings||[]).forEach(m=>{
+    html+=`<h2>${esc(m.partOfSpeech||'Meaning')}</h2>`;
+    (m.definitions||[]).forEach((d,i)=>{
+      html+=`<p class="meaning"><b>${i+1}.</b> ${esc(d.definition)}</p>`;
+      if(d.example) html+=`<div class="example">“${esc(d.example)}”</div>`;
+      if(d.synonyms?.length) html+=`<p><b>Synonyms:</b> ${d.synonyms.slice(0,8).map(esc).join(', ')}</p>`;
+      if(d.antonyms?.length) html+=`<p><b>Antonyms:</b> ${d.antonyms.slice(0,8).map(esc).join(', ')}</p>`;
+    });
+  });
+  const allSyn=[...new Set((entry.meanings||[]).flatMap(m=>m.synonyms||[]))].slice(0,12);
+  const allAnt=[...new Set((entry.meanings||[]).flatMap(m=>m.antonyms||[]))].slice(0,12);
+  if(allSyn.length) html+=`<h2>Synonyms</h2><div class="tags">${allSyn.map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>`;
+  if(allAnt.length) html+=`<h2>Antonyms</h2><div class="tags">${allAnt.map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>`;
+  html+='</section>';
+  results.innerHTML=html; statusBox.textContent='';
+  results.querySelectorAll('[data-audio]').forEach(btn=>btn.addEventListener('click',()=>{const a=new Audio(btn.dataset.audio);a.play().catch(()=>{statusBox.textContent='Audio could not be played on this device.';});}));
+ }catch(err){statusBox.textContent=err.message; }
+});
+</script>
+</body>
+</html>
